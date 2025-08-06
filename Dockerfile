@@ -1,5 +1,7 @@
 ARG ROS_DISTRO=humble  
-FROM ros:$ROS_DISTRO-perception
+FROM ros:$ROS_DISTRO
+
+SHELL ["/bin/bash", "-c"]
 
 RUN apt-get update \
     && apt-get install -q -y --no-install-recommends \
@@ -17,16 +19,23 @@ RUN apt-get update \
     ros-${ROS_DISTRO}-rosidl-typesupport-c \
     ros-${ROS_DISTRO}-rosidl-typesupport-fastrtps-c \
     ros-${ROS_DISTRO}-ament-cmake \
+    ros-${ROS_DISTRO}-ament-cmake-core \
     ros-${ROS_DISTRO}-ament-cmake-python \
+    ros-${ROS_DISTRO}-ament-package \
+    ros-${ROS_DISTRO}-ament-lint-auto \
     ros-${ROS_DISTRO}-rosidl-cmake \
+    ros-${ROS_DISTRO}-ros-environment \
     build-essential \
     cmake \
     libasio-dev \
     git \
+    ros-dev-tools \
     python3-dev python3-pip \
     libpython3-dev \
     python3-distutils \
     libc6-dev \
+    libcurl4-openssl-dev \
+    lm-sensors \
     && apt-get autoremove -y \
     && apt-get clean -y \
     && rm -rf /var/lib/apt/lists/* \
@@ -44,19 +53,24 @@ RUN . "/opt/ros/${ROS_DISTRO}/setup.sh" \
 && ros2 run mavros install_geographiclib_datasets.sh \
 && echo "source /ros_entrypoint.sh" >> ~/.bashrc
 
+WORKDIR /workspace
+RUN mkdir -p src
+WORKDIR /workspace/src
+
 # Build ublox GPS workspace
-RUN mkdir -p /opt/ublox_ws/src \
-    && cd /opt/ublox_ws/src \
-    && git clone --branch ros2 https://github.com/KumarRobotics/ublox.git \
-    && cd /opt/ublox_ws \
-    && . "/opt/ros/${ROS_DISTRO}/setup.sh" \
-    && export CMAKE_PREFIX_PATH="/opt/ros/${ROS_DISTRO}:${CMAKE_PREFIX_PATH}" \
-    && export PKG_CONFIG_PATH="/opt/ros/${ROS_DISTRO}/lib/pkgconfig:${PKG_CONFIG_PATH}" \
+RUN git clone --branch ros2 https://github.com/KumarRobotics/ublox.git \
+    && git clone https://github.com/ros/diagnostics.git -b ros2 \
+    && git clone https://github.com/ros-drivers/nmea_msgs.git -b ros2 \
+    && git clone https://github.com/tilk/rtcm_msgs.git \
+    && cd /workspace \
+    && source /opt/ros/${ROS_DISTRO}/setup.sh \
+    #&& export CMAKE_PREFIX_PATH="/opt/ros/${ROS_DISTRO}:${CMAKE_PREFIX_PATH}" \
+    #&& export PKG_CONFIG_PATH="/opt/ros/${ROS_DISTRO}/lib/pkgconfig:${PKG_CONFIG_PATH}" \
     # && rosdep init || true \
     # && rosdep update \
     # && rosdep install --from-paths src --ignore-src -r -y \
     && colcon build \
-    && echo "source /opt/ublox_ws/install/setup.bash" >> ~/.bashrc
+    && echo "source /workspace/install/setup.bash" >> ~/.bashrc
 # Setup ttyd for web terminal interface
 ADD files/install-ttyd.sh /install-ttyd.sh
 RUN bash /install-ttyd.sh && rm /install-ttyd.sh
