@@ -1,5 +1,5 @@
-ARG ROS_DISTRO=humble
-FROM ros:$ROS_DISTRO-ros-base
+ARG ROS_DISTRO=humble  
+FROM ros:$ROS_DISTRO-perception
 
 RUN apt-get update \
     && apt-get install -q -y --no-install-recommends \
@@ -8,7 +8,25 @@ RUN apt-get update \
     ros-${ROS_DISTRO}-geographic-msgs \
     ros-${ROS_DISTRO}-foxglove-bridge \
     ros-${ROS_DISTRO}-rmw-cyclonedds-cpp \
+    ros-${ROS_DISTRO}-nmea-msgs \
+    ros-${ROS_DISTRO}-rtcm-msgs \
+    ros-${ROS_DISTRO}-rcutils \
+    # ros-${ROS_DISTRO}-rcutils-dev \
+    ros-${ROS_DISTRO}-rosidl-default-generators \
+    ros-${ROS_DISTRO}-rosidl-runtime-c \
+    ros-${ROS_DISTRO}-rosidl-typesupport-c \
+    ros-${ROS_DISTRO}-rosidl-typesupport-fastrtps-c \
+    ros-${ROS_DISTRO}-ament-cmake \
+    ros-${ROS_DISTRO}-ament-cmake-python \
+    ros-${ROS_DISTRO}-rosidl-cmake \
+    build-essential \
+    cmake \
+    libasio-dev \
+    git \
     python3-dev python3-pip \
+    libpython3-dev \
+    python3-distutils \
+    libc6-dev \
     && apt-get autoremove -y \
     && apt-get clean -y \
     && rm -rf /var/lib/apt/lists/* \
@@ -21,10 +39,24 @@ ENV CYCLONEDDS_URI=file:///root/cyclonedds.xml \
     ROS_DOMAIN_ID=42 \
     RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 
+    
 RUN . "/opt/ros/${ROS_DISTRO}/setup.sh" \
-    && ros2 run mavros install_geographiclib_datasets.sh \
-    && echo "source /ros_entrypoint.sh" >> ~/.bashrc
+&& ros2 run mavros install_geographiclib_datasets.sh \
+&& echo "source /ros_entrypoint.sh" >> ~/.bashrc
 
+# Build ublox GPS workspace
+RUN mkdir -p /opt/ublox_ws/src \
+    && cd /opt/ublox_ws/src \
+    && git clone --branch ros2 https://github.com/KumarRobotics/ublox.git \
+    && cd /opt/ublox_ws \
+    && . "/opt/ros/${ROS_DISTRO}/setup.sh" \
+    && export CMAKE_PREFIX_PATH="/opt/ros/${ROS_DISTRO}:${CMAKE_PREFIX_PATH}" \
+    && export PKG_CONFIG_PATH="/opt/ros/${ROS_DISTRO}/lib/pkgconfig:${PKG_CONFIG_PATH}" \
+    # && rosdep init || true \
+    # && rosdep update \
+    # && rosdep install --from-paths src --ignore-src -r -y \
+    && colcon build \
+    && echo "source /opt/ublox_ws/install/setup.bash" >> ~/.bashrc
 # Setup ttyd for web terminal interface
 ADD files/install-ttyd.sh /install-ttyd.sh
 RUN bash /install-ttyd.sh && rm /install-ttyd.sh
@@ -33,6 +65,7 @@ COPY files/tmux.conf /etc/tmux.conf
 RUN mkdir -p /site
 COPY files/register_service /site/register_service
 COPY files/nginx.conf /etc/nginx/nginx.conf
+COPY files/zed_f9p_config.yaml /opt/zed_f9p_config.yaml
 
 ADD files/start.sh /start.sh
 

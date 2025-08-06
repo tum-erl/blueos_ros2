@@ -1,0 +1,45 @@
+ublox_gps_node:
+  ros__parameters:
+    device: "/dev/ttyACM0"
+    frame_id: "gps"
+    baud: 38400
+    uart1:
+      baudrate: 38400
+    
+    # Enable all required messages for RTK
+    publish:
+      all: true
+      nav:
+        all: true
+        posllh: true
+        posecef: true
+        relposned: true
+        status: true
+        sol: true
+        pvt: true
+        sat: true
+      rxm:
+        all: true
+        rtcm: true
+        raw: true
+        sfrb: true
+      
+    # Configuration for ZED-F9P
+    gnss:
+      gps: true
+      glonass: true
+      beidou: true
+      galileo: true
+      fix_mode: 3  # 3D fix
+      dr_limit: 0  # Disable dead reckoning
+      
+    # Maritime/sea dynamic model
+    dynamic_model: "sea"
+    fix_mode: "both"  # Both 2D and 3D fixes
+    
+    # RTK configuration
+    tmode3: 0  # Rover mode
+    
+    # Rate configuration
+    nav_rate: 10  # 10 Hz navigation rate
+    meas_rate: 100  # 100ms measurement rate

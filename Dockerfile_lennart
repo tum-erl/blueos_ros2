@@ -1,0 +1,53 @@
+FROM ros:jazzy-ros-base
+
+# Install system and ROS build dependencies
+RUN apt-get update && apt-get install -y \
+    git \
+    ros-dev-tools \
+    python3-pip \
+    libasio-dev \
+    ros-jazzy-ament-cmake \
+    ros-jazzy-ament-cmake-core \
+    ros-jazzy-ros-environment \
+    ros-jazzy-ament-package \
+    ros-jazzy-ament-lint-auto \
+    libcurl4-openssl-dev \
+    lm-sensors \
+    && rm -rf /var/lib/apt/lists/*
+
+# Fix for pip restrictions (PEP 668)
+RUN pip install --break-system-packages ntplib
+
+# Create workspace
+WORKDIR /workspace
+RUN mkdir -p src
+WORKDIR /workspace/src
+
+# Clone necessary ROS 2 packages
+RUN git clone --branch ros2 https://github.com/KumarRobotics/ublox.git
+RUN git clone https://github.com/ros/diagnostics.git -b ros2
+RUN git clone https://github.com/ros-drivers/nmea_msgs.git -b ros2
+RUN git clone https://github.com/tilk/rtcm_msgs.git
+
+# Install dependencies (allow some to fail silently)
+WORKDIR /workspace
+RUN rosdep install --from-paths src --ignore-src -r -y || true
+
+# Source ROS 2 before building
+SHELL ["/bin/bash", "-c"]
+RUN source /opt/ros/jazzy/setup.bash && \
+    colcon build --symlink-install --cmake-args -DBUILD_TESTING=OFF
+
+# Automatically source ROS 2 and workspace for every shell
+RUN echo "source /opt/ros/jazzy/setup.bash" >> /etc/bash.bashrc && \
+    echo "source /workspace/install/setup.bash" >> /etc/bash.bashrc
+
+# Set default GPS device path and baudrate
+ENV UBLOX_DEVICE=/dev/ttyACM0
+ENV UBLOX_BAUDRATE=115200
+
+# Add entrypoint script
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+ENTRYPOINT ["/entrypoint.sh"]
